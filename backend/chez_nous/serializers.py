@@ -1,6 +1,5 @@
 from django.core.exceptions import ValidationError as ErreurDjango
 from django.db import transaction
-from django.db.models import Sum
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -143,10 +142,20 @@ class PaiementSerializer(serializers.ModelSerializer):
 
 class DepenseSerializer(serializers.ModelSerializer):
     logement_nom = serializers.CharField(source="logement.nom", read_only=True)
+    categorie_libelle = serializers.CharField(source="get_categorie_display", read_only=True)
 
     class Meta:
         model = Depense
-        fields = ["id", "logement", "logement_nom", "libelle", "montant", "date"]
+        fields = [
+            "id",
+            "logement",
+            "logement_nom",
+            "categorie",
+            "categorie_libelle",
+            "libelle",
+            "montant",
+            "date",
+        ]
         read_only_fields = ["id"]
 
     def validate_libelle(self, value):
@@ -332,24 +341,3 @@ class ReservationSerializer(serializers.ModelSerializer):
         except ErreurDjango as exc:
             raise serializers.ValidationError(list(exc.messages)) from exc
         return instance
-
-
-def synthese_financiere():
-    # Une réservation annulée ne compte plus dans le prévu ni dans le reste.
-    # L'argent déjà encaissé sur ce séjour est isolé : il ne diminue pas
-    # ce que les autres séjours doivent encore rapporter.
-    confirmees = {"reservation__annulee": False}
-    prevu = Echeance.objects.filter(**confirmees).aggregate(total=Sum("montant"))["total"] or 0
-    encaisse = Paiement.objects.filter(**confirmees).aggregate(total=Sum("montant"))["total"] or 0
-    encaisse_annule = (
-        Paiement.objects.filter(reservation__annulee=True).aggregate(total=Sum("montant"))["total"]
-        or 0
-    )
-    depenses = Depense.objects.aggregate(total=Sum("montant"))["total"] or 0
-    return {
-        "montant_prevu": prevu,
-        "montant_encaisse": encaisse,
-        "reste_a_recevoir": prevu - encaisse,
-        "depenses": depenses,
-        "montant_encaisse_annule": encaisse_annule,
-    }

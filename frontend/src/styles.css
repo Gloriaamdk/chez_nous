@@ -279,6 +279,70 @@ h3 {
   line-height: 1.3;
 }
 
+.stats-plein {
+  grid-column: 1 / -1;
+  min-height: 4.8rem;
+}
+
+.stats-negatif,
+.montant-negatif {
+  color: var(--danger);
+}
+
+.outils {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 0.75rem;
+}
+
+.outils .bouton {
+  width: 100%;
+}
+
+.fichier-cache {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+.case {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: var(--touche);
+  margin-top: 0.7rem;
+  font-weight: 700;
+}
+
+.case input {
+  width: 1.35rem;
+  height: 1.35rem;
+  min-height: 1.35rem;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--pin);
+}
+
+.apercu-erreur {
+  background: var(--danger-doux);
+}
+
+.apercu-doublon {
+  background: var(--caramel-doux);
+}
+
+.texte-erreur {
+  margin-top: 0.35rem;
+  color: var(--danger);
+  font-weight: 700;
+}
+
 .actions-rapides,
 .cartes,
 .menu {

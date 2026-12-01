@@ -32,11 +32,13 @@ python manage.py runserver
 
 L'API écoute sur http://127.0.0.1:8000 . http://127.0.0.1:8000/api/status/ renvoie `{"status": "ok"}`. Cette adresse de contrôle reste publique. Tout le reste (logements, réservations, paiements, dépenses, rapports) exige une connexion.
 
-Si l'environnement virtuel existe déjà, activez-le et relancez `python -m pip install -r requirements.txt`. Cela installe les nouveautés, dont `django-environ` et `icalendar`. Puis :
+Si l'environnement virtuel existe déjà, activez-le et relancez `python -m pip install -r requirements.txt`. Cela installe les nouveautés, dont `django-environ`, `icalendar` et `openpyxl`. Puis :
 
 ```bat
 python manage.py migrate
 ```
+
+Après avoir récupéré cette version, ces deux commandes sont nécessaires : `openpyxl` sert à lire et écrire les fichiers Excel des dépenses, et la migration ajoute la catégorie de chaque dépense.
 
 `SECRET_KEY`, `DEBUG` et `ALLOWED_HOSTS` sont lus dans `backend/.env`. Sans variable `DEBUG`, le mode débogage est désactivé. Le fichier d'exemple le laisse activé en local, comme auparavant, et autorise `localhost`, `127.0.0.1` et `[::1]`.
 
@@ -178,6 +180,18 @@ Pour Outlook, l’hôte est souvent `outlook.office365.com`, le port `993`, et l
 5. Hôte : `outlook.office365.com`. Utilisateur : l’adresse Outlook complète.
 
 Relancez Django après avoir enregistré `.env`. Le tableau de bord affiche le résultat de la dernière lecture (« 1 créée, 1 complétée… »).
+
+## Dépenses dans Excel
+
+Dans Argent, trois boutons :
+
+- **Télécharger le modèle** — un classeur `.xlsx` avec la feuille « Dépenses » (Date, Logement, Catégorie, Montant en FCFA, Note), une ligne d’exemple, et le mode d’emploi. Les listes déroulantes proposent les logements déjà enregistrés et les catégories (Ménage, Entretien/Réparations, Électricité/Eau, Internet, Fournitures, Commission Airbnb, Taxes, Autre).
+- **Importer depuis Excel** — un `.xlsx` ou un CSV en UTF-8 (avec ou sans BOM, séparé par des virgules ou des points-virgules, comme l’export français d’Excel). L’aperçu indique, avec le numéro de ligne, ce qui est valide, ce qui est en erreur (logement inconnu, date ou montant illisible) et les doublons probables (même date, même logement, même montant, même note). Les doublons ne sont pas repris, sauf si on les coche. Seules les lignes cochées sont enregistrées, en une seule fois : si une ligne confirmée n’est plus valide, rien n’est enregistré.
+- **Exporter en Excel** — les dépenses, filtrées par dates et par logement, plus une feuille Synthèse (revenus encaissés, dépenses, bénéfice, par logement et par mois).
+
+Les dates acceptées sont une date Excel ou le format `jj/mm/aaaa`. Les montants acceptent `25000`, `25 000` et `25000 FCFA`. Le nom du logement est reconnu sans tenir compte des majuscules ni des accents.
+
+Le bénéfice net (encaissé − dépenses), par logement et par mois, est calculé par Django. Après un ajout, une modification, une suppression ou un import, Argent se met à jour tout de suite. L’accueil recharge ces totaux quand on y revient.
 
 ## Tests
 

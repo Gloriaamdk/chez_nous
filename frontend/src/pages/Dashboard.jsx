@@ -6,6 +6,7 @@ import {
   getTableauDeBord,
   synchroniserAirbnb,
 } from '../api.js'
+import { DetailsBilan } from '../Bilan.jsx'
 import { capitale, formatPlage, formaterMoment, messageErreur } from '../format.js'
 import {
   Alerte,
@@ -191,6 +192,21 @@ export default function Dashboard({ profil, onAller }) {
               Cette somme est gardée à part, pour un remboursement éventuel.
             </p>
           ) : null}
+          <h2 className="sous-titre">Comptes</h2>
+          <ul className="stats">
+            <li>
+              <span className="stats-valeur stats-montant">{formatFcfa(tableau.depenses)}</span>
+              <span className="stats-label">Dépenses</span>
+            </li>
+            <li>
+              <span className={`stats-valeur stats-montant${tableau.benefice_net < 0 ? ' stats-negatif' : ''}`}>
+                {formatFcfa(tableau.benefice_net)}
+              </span>
+              <span className="stats-label">Bénéfice net</span>
+              <span className="stats-detail">Encaissé − dépenses</span>
+            </li>
+          </ul>
+          <DetailsBilan bilan={tableau} limiteMois={6} />
         </>
       ) : null}
 

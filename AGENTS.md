@@ -32,7 +32,8 @@ WhatsApp et du téléphone.
 - Réservations : gérer les séjours à la nuitée et au mois, le contact du client,
   le canal de réservation, les acomptes et les échéances mensuelles.
 - Finances : distinguer le montant prévu du montant réellement encaissé.
-  Rattacher chaque paiement à sa réservation et chaque dépense au logement concerné.
+ Rattacher chaque paiement à sa réservation et chaque dépense au logement concerné.
+ Catégories de dépenses, import et export Excel, bénéfice net recalculé par Django.
 - Rapports : générer automatiquement un bilan hebdomadaire et mensuel avec
   l’occupation, les encaissements et les dépenses, par logement et au total.
   Permettre de comparer les résultats à la période précédente.
@@ -129,4 +130,13 @@ Mettre à jour la section Avancement après chaque vérification.
   - Application installable : `frontend/public/manifest.webmanifest`, icônes 192 et 512, apple-touch-icon, favicon, `theme-color`. Pas de service worker.
   - Aucun changement de backend. `manage.py test` : 53 tests, OK. `npm run build` : compilation réussie.
   - Parcours navigateur : mot de passe refusé, connexion, accueil, réservation préremplie depuis le calendrier, fiche logement, déconnexion. Sur grand écran, le menu est à gauche.
+- Terminé : import et export Excel des dépenses, et bénéfice net recalculé, vérifiés.
+  - Catégorie sur chaque dépense (Ménage, Entretien/Réparations, Électricité/Eau, Internet, Fournitures, Commission Airbnb, Taxes, Autre). Migration `0005_depense_categorie`.
+  - `openpyxl` 3.1.5 dans `backend/requirements.txt`. Modèle `.xlsx` : colonnes Date, Logement, Catégorie, Montant (FCFA), Note, mode d’emploi, listes déroulantes des logements et des catégories, ligne d’exemple.
+  - Import `.xlsx` et `.csv` (séparateur `;` ou `,`, UTF-8 avec BOM). Aperçu avec le numéro de ligne, puis confirmation : seules les lignes valides cochées sont enregistrées, dans une transaction. Doublon probable (même date, logement, montant, note) non repris, sauf si on le coche.
+  - Export `.xlsx` filtrable par période et par logement, avec une feuille Synthèse (revenus, dépenses, bénéfice, par logement et par mois).
+  - `GET /api/synthese/` calcule le bénéfice net (encaissé − dépenses), par logement et par mois. Argent et l’accueil affichent ces totaux et les rechargent après un ajout, une modification, une suppression ou un import.
+  - Sur Windows, dans `backend`, environnement virtuel activé : `python -m pip install -r requirements.txt`, puis `python manage.py migrate`, puis `python manage.py test`.
+  - `manage.py check` : aucun problème. `manage.py test` : 64 tests, OK. `npm run build` : compilation réussie.
+  - Parcours navigateur : Argent (totaux, bénéfice, boutons Excel), aperçu d’import sur téléphone, accueil à jour après une dépense.
 - Prochaine étape : publier l’application sur une adresse internet, pour qu’Airbnb puisse lire le lien d’export. Tant que le site n’est que sur le PC, l’import (Airbnb vers l’appli) fonctionne ; l’export (l’appli vers Airbnb) attend que ce lien soit joignable.
