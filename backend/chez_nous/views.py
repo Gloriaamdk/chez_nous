@@ -1,15 +1,19 @@
 import secrets
+import uuid
 from datetime import datetime
 
 from django.db.models import Prefetch
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 
 from .airbnb import ErreurCalendrier, construire_ical, synchroniser_logement
+from .depenses_excel import TYPE_XLSX, ErreurImport, analyser_fichier, export_xlsx, importer_lignes, modele_xlsx
+from .finances import synthese_financiere
 from .lecture_emails import etat_lecture, imap_configure
 from .models import Depense, Logement, NuitOccupee, Paiement, Reservation, generer_jeton_ical
 from .occupations import construire_tableau
@@ -20,7 +24,6 @@ from .serializers import (
     LogementSerializer,
     PaiementSerializer,
     ReservationSerializer,
-    synthese_financiere,
 )
 
 
@@ -59,6 +62,10 @@ def referentiels(request):
             "natures_paiement": [
                 {"valeur": valeur, "libelle": libelle}
                 for valeur, libelle in Paiement.Nature.choices
+            ],
+            "categories_depense": [
+                {"valeur": valeur, "libelle": libelle}
+                for valeur, libelle in Depense.Categorie.choices
             ],
         }
     )
@@ -229,4 +236,80 @@ class PaiementViewSet(ModelViewSet):
 class DepenseViewSet(ModelViewSet):
     queryset = Depense.objects.select_related("logement")
     serializer_class = DepenseSerializer
-    http_method_names = ["get", "post", "head", "options"]
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+
+    @action(detail=False, methods=["get"], url_path="modele")
+    def modele(self, request):
+        reponse = HttpResponse(modele_xlsx(), content_type=TYPE_XLSX)
+        reponse["Content-Disposition"] = 'attachment; filename="modele-depenses.xlsx"'
+        reponse["Cache-Control"] = "private, no-store"
+        return reponse
+
+    @action(
+        detail=False,
+        methods=["post"],
+        url_path="apercu",
+        parser_classes=[MultiPartParser, FormParser],
+    )
+    def apercu(self, request):
+        fichier = request.FILES.get("fichier")
+        if fichier is None:
+            return Response(
+                {"detail": "Choisissez un fichier Excel (.xlsx) ou CSV (.csv)."},
+                status=400,
+            )
+        try:
+            apercu = analyser_fichier(fichier.name, fichier.read())
+        except ErreurImport as exc:
+            return Response({"detail": str(exc)}, status=400)
+        return Response(apercu)
+
+    @action(detail=False, methods=["post"], url_path="importer")
+    def importer(self, request):
+        try:
+            importees, ignorees = importer_lignes(request.data.get("lignes"))
+        except ErreurImport as exc:
+            return Response({"detail": str(exc)}, status=400)
+        return Response({"importees": importees, "ignorees": ignorees})
+
+    @action(detail=False, methods=["get"], url_path="export")
+    def export(self, request):
+        try:
+            debut, fin, logement_id = _filtres_export(request)
+        except _FiltreInvalide as exc:
+            return Response({"detail": str(exc)}, status=400)
+        contenu = export_xlsx(debut, fin, logement_id)
+        reponse = HttpResponse(contenu, content_type=TYPE_XLSX)
+        reponse["Content-Disposition"] = 'attachment; filename="depenses.xlsx"'
+        reponse["Cache-Control"] = "private, no-store"
+        return reponse
+
+
+class _FiltreInvalide(Exception):
+    pass
+
+
+def _filtres_export(request):
+    debut = _date_filtre(request.query_params.get("debut"), "début")
+    fin = _date_filtre(request.query_params.get("fin"), "fin")
+    if debut and fin and fin < debut:
+        raise _FiltreInvalide("La date de fin est avant la date de début.")
+    brut = (request.query_params.get("logement") or "").strip()
+    if not brut:
+        return debut, fin, None
+    try:
+        identifiant = uuid.UUID(brut)
+    except ValueError as exc:
+        raise _FiltreInvalide("Ce logement est inconnu.") from exc
+    if not Logement.objects.filter(pk=identifiant).exists():
+        raise _FiltreInvalide("Ce logement est inconnu.")
+    return debut, fin, identifiant
+
+
+def _date_filtre(valeur, nom):
+    if valeur is None or valeur == "":
+        return None
+    jour = _date(valeur)
+    if jour is None:
+        raise _FiltreInvalide(f"La date de {nom} n’est pas valide.")
+    return jour

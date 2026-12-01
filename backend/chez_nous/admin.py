@@ -83,4 +83,5 @@ class PaiementAdmin(admin.ModelAdmin):
 
 @admin.register(Depense)
 class DepenseAdmin(admin.ModelAdmin):
-    list_display = ("logement", "date", "libelle", "montant")
+    list_display = ("logement", "date", "categorie", "libelle", "montant")
+    list_filter = ("categorie",)

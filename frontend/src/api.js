@@ -11,9 +11,10 @@ function lireJetonCsrf() {
 
 async function requestJson(url, options = {}) {
   const { gererSession = true, headers: enTetes = {}, ...requete } = options
+  const estFormulaire = typeof FormData !== 'undefined' && requete.body instanceof FormData
   const headers = {
     Accept: 'application/json',
-    ...(requete.body ? { 'Content-Type': 'application/json' } : {}),
+    ...(requete.body && !estFormulaire ? { 'Content-Type': 'application/json' } : {}),
     ...enTetes,
   }
   const jeton = lireJetonCsrf()
@@ -191,6 +192,109 @@ export function createDepense(depense) {
     method: 'POST',
     body: JSON.stringify(depense),
   })
+}
+
+export function updateDepense(id, depense) {
+  return requestJson(`/api/depenses/${id}/`, {
+    method: 'PATCH',
+    body: JSON.stringify(depense),
+  })
+}
+
+export function deleteDepense(id) {
+  return requestJson(`/api/depenses/${id}/`, { method: 'DELETE' })
+}
+
+export function apercuDepenses(fichier) {
+  const corps = new FormData()
+  corps.append('fichier', fichier)
+  return requestJson('/api/depenses/apercu/', {
+    method: 'POST',
+    body: corps,
+  })
+}
+
+export function importerDepenses(lignes) {
+  return requestJson('/api/depenses/importer/', {
+    method: 'POST',
+    body: JSON.stringify({ lignes }),
+  })
+}
+
+async function requestBlob(url) {
+  const headers = {}
+  const jeton = lireJetonCsrf()
+  if (jeton) {
+    headers['X-CSRFToken'] = jeton
+  }
+  let response
+  try {
+    response = await fetch(url, { credentials: 'include', headers })
+  } catch {
+    const error = new Error('Le serveur ne répond pas.')
+    error.status = 0
+    throw error
+  }
+  const contentType = response.headers.get('Content-Type') || ''
+  if (!response.ok || contentType.includes('application/json') || contentType.includes('text/')) {
+    const text = await response.text()
+    let data = null
+    if (text) {
+      try {
+        data = JSON.parse(text)
+      } catch {
+        data = null
+      }
+    }
+    const detail = data && typeof data.detail === 'string' ? data.detail : ''
+    const sessionAbsente =
+      response.status === 401 || (response.status === 403 && detail === 'Connexion requise.')
+    if (sessionAbsente) {
+      signalerSessionExpiree()
+    }
+    if (!response.ok) {
+      const error = new Error(`Réponse ${response.status}`)
+      error.status = response.status
+      error.details = data
+      throw error
+    }
+  }
+  const blob = await response.blob()
+  const disposition = response.headers.get('Content-Disposition') || ''
+  const correspondance = /filename="([^"]+)"/.exec(disposition)
+  return { blob, nom: correspondance ? correspondance[1] : 'depenses.xlsx' }
+}
+
+function enregistrerFichier(blob, nom) {
+  const url = URL.createObjectURL(blob)
+  const lien = document.createElement('a')
+  lien.href = url
+  lien.download = nom
+  document.body.appendChild(lien)
+  lien.click()
+  lien.remove()
+  URL.revokeObjectURL(url)
+}
+
+export async function telechargerModeleDepenses() {
+  const fichier = await requestBlob('/api/depenses/modele/')
+  enregistrerFichier(fichier.blob, fichier.nom)
+}
+
+export async function exporterDepenses({ debut, fin, logement }) {
+  const params = new URLSearchParams()
+  if (debut) {
+    params.set('debut', debut)
+  }
+  if (fin) {
+    params.set('fin', fin)
+  }
+  if (logement) {
+    params.set('logement', logement)
+  }
+  const query = params.toString()
+  const fichier = await requestBlob(`/api/depenses/export/${query ? `?${query}` : ''}`)
+  enregistrerFichier(fichier.blob, fichier.nom)
 }
 
 export function getRapport(periode, date) {

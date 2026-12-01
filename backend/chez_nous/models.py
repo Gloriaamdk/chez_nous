@@ -347,11 +347,27 @@ class LectureEmails(models.Model):
 
 
 class Depense(models.Model):
+    class Categorie(models.TextChoices):
+        MENAGE = "menage", "Ménage"
+        ENTRETIEN = "entretien", "Entretien/Réparations"
+        ELECTRICITE_EAU = "electricite_eau", "Électricité/Eau"
+        INTERNET = "internet", "Internet"
+        FOURNITURES = "fournitures", "Fournitures"
+        COMMISSION_AIRBNB = "commission_airbnb", "Commission Airbnb"
+        TAXES = "taxes", "Taxes"
+        AUTRE = "autre", "Autre"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     logement = models.ForeignKey(
         Logement,
         on_delete=models.PROTECT,
         related_name="depenses",
+    )
+    categorie = models.CharField(
+        "catégorie",
+        max_length=32,
+        choices=Categorie.choices,
+        default=Categorie.AUTRE,
     )
     libelle = models.CharField("libellé", max_length=160)
     montant = models.PositiveIntegerField("montant")
